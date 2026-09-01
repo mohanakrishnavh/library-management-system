@@ -11,6 +11,8 @@ A comprehensive Java Swing desktop application for managing library operations i
 - [Installation](#installation)
 - [Configuration](#configuration)
 - [Running the Application](#running-the-application)
+- [Building from the Command Line](#building-from-the-command-line)
+- [Testing](#testing)
 - [Usage Guide](#usage-guide)
 - [Business Rules](#business-rules)
 - [Troubleshooting](#troubleshooting)
@@ -61,7 +63,7 @@ The application comes pre-loaded with:
 | IDE | NetBeans IDE | 8.2 |
 | Database | MySQL | 5.x+ |
 | Database Connector | MySQL Connector/J | 5.1.41 |
-| Additional Libraries | JavaMail API | 1.5.6 |
+| Additional Libraries | JavaMail API *(jar present, currently unused by the source)* | 1.5.6 |
 | Build System | Apache Ant (NetBeans) | - |
 
 ## 🗄️ Database Schema
@@ -170,23 +172,29 @@ The system includes automated triggers for maintaining data integrity:
 Before installing the Library Management System, ensure you have the following:
 
 1. **Java Development Kit (JDK)**
-   - Version: 1.8 (Java SE 8) or higher
-   - Download: [Oracle JDK](https://www.oracle.com/java/technologies/javase-jdk8-downloads.html) or [OpenJDK](https://adoptopenjdk.net/)
-   - Verify installation: `java -version`
+   - Officially targeted at: 1.8 (Java SE 8) — `javac.source`/`javac.target` are set to `1.8` in `nbproject/project.properties`
+   - Also verified to compile cleanly with a current JDK (tested against **OpenJDK 21**) via plain `javac`, so JDK 8 is not a hard requirement for building the source
+   - Download: [Eclipse Temurin](https://adoptium.net/) (any 8+ distribution works) or [Oracle JDK](https://www.oracle.com/java/technologies/downloads/)
+   - Verify installation: `java -version` and `javac -version`
 
 2. **MySQL Database Server**
    - Version: 5.x or higher (tested with 5.7)
    - Download: [MySQL Community Server](https://dev.mysql.com/downloads/mysql/)
    - Verify installation: `mysql --version`
 
-3. **NetBeans IDE** (Recommended)
+3. **NetBeans IDE** (Recommended, optional)
    - Version: 8.2 or higher
    - Download: [Apache NetBeans](https://netbeans.apache.org/download/index.html)
-   - Alternative: Any Java IDE (Eclipse, IntelliJ IDEA) can also be used
+   - Not required — the project also builds from the command line with **Apache Ant** (see [Building from the Command Line](#building-from-the-command-line)), or with plain `javac`/`java` as shown there. Any Java IDE (Eclipse, IntelliJ IDEA) can open the sources too.
 
-4. **MySQL Connector/J** (Included)
-   - Version: 5.1.41 (included in project folder: `mysql-connector-java-5.1.41/`)
-   - No separate download required
+4. **Apache Ant** (only if building from the command line without NetBeans)
+   - Version: 1.9+ — [Download](https://ant.apache.org/bindownload.cgi)
+   - Verify installation: `ant -version`
+   - Not needed if you build with NetBeans (bundles its own Ant) or with the plain `javac` commands in this README.
+
+5. **MySQL Connector/J** (Included)
+   - Version: 5.1.41 (included in project folder: `LibraryManagementSystem/mysql-connector-java-5.1.41/`, as the compiled driver jar only)
+   - No separate download required to build and run today. This driver version is old and carries known CVEs; upgrading it to a current, dependency-managed version is tracked as follow-up work rather than done in this pass.
 
 ## 🚀 Installation
 
@@ -313,34 +321,73 @@ Port: 3306
    - Select `Run` (or press F6)
    - The application window will launch
 
-### Using Command Line
+## 🏗️ Building from the Command Line
 
-1. **Navigate to Project Directory**
-   ```bash
-   cd library-management-system/LibraryManagementSystem
-   ```
+The project builds the same way whether or not you use NetBeans. All commands below are run from `LibraryManagementSystem/` (the folder containing `build.xml`), i.e. `cd library-management-system/LibraryManagementSystem` first.
 
-2. **Compile the Project**
-   ```bash
-   # On Windows
-   ant clean jar
+### Option A: Apache Ant (matches what NetBeans runs internally)
 
-   # On macOS/Linux
-   ant clean jar
-   ```
+This project uses the standard NetBeans-generated Ant build (`nbproject/build-impl.xml`), so all standard NetBeans targets are available:
 
-3. **Run the Application**
-   ```bash
-   java -jar dist/LibraryManagementSystem.jar
-   ```
-
-### Alternative: Run from Compiled Classes
+| Command | What it does |
+|---|---|
+| `ant clean` | Deletes `build/` and `dist/` |
+| `ant compile` | Compiles sources to `build/classes/` |
+| `ant jar` | Compiles and packages `dist/LibraryManagementSystem.jar` |
+| `ant run` | Builds (if needed) and launches the application |
+| `ant test` | Compiles and runs the JUnit tests under `test/` — see [Testing](#testing) |
+| `ant javadoc` | Generates API docs into `dist/javadoc/` |
+| `ant` (no args) | Runs the `default` target: `test` + `jar` + `javadoc` |
 
 ```bash
-cd LibraryManagementSystem
-javac -cp "mysql-connector-java-5.1.41/mysql-connector-java-5.1.41-bin.jar:." src/librarymanagementsystem/*.java
-java -cp "mysql-connector-java-5.1.41/mysql-connector-java-5.1.41-bin.jar:build/classes" librarymanagementsystem.MainJFrame
+ant clean jar
+java -jar dist/LibraryManagementSystem.jar
 ```
+
+> **Note:** the project's native-packaging targets (`jfx-build`, `jfxsa-run`, etc., defined in `nbproject/jfx-impl.xml`) are NetBeans/JavaFX-deployment machinery left over from the project template and are not needed to build or run this Swing application — use the plain targets above.
+
+### Option B: Plain `javac` / `java` (no Ant or NetBeans required)
+
+Only the JDBC driver is required on the classpath — the application's single source file (`MainJFrame.java`) uses `java.sql.*` and `javax.swing.*` only. (`activation.jar` and the two `javax.mail*.jar` files in the project folder are unused by the current source — a leftover from an email feature that no longer has any corresponding `.java` file in the repository — so they can be omitted here.)
+
+```bash
+mkdir -p build/classes
+javac -d build/classes \
+  -cp "mysql-connector-java-5.1.41/mysql-connector-java-5.1.41-bin.jar" \
+  src/librarymanagementsystem/MainJFrame.java
+
+java -cp "build/classes:mysql-connector-java-5.1.41/mysql-connector-java-5.1.41-bin.jar" \
+  librarymanagementsystem.MainJFrame
+```
+
+*(On Windows, replace the `:` classpath separators above with `;`.)*
+
+This has been verified to compile cleanly with both JDK 8 (the project's declared target) and a current JDK (tested against OpenJDK 21) — running it still requires a MySQL server with the schema loaded (see [Installation](#installation)) and a graphical display, since this is a Swing desktop app.
+
+## 🧪 Testing
+
+**Current state: there is no automated test suite.** `LibraryManagementSystem/test/` exists only as an empty NetBeans placeholder (a single `readme` file, no test classes), and `ant test` will run successfully but exercise nothing. This is a known gap, not a build issue — see the project's tracked improvement backlog.
+
+### Adding tests
+
+The Ant build already wires up JUnit through the standard NetBeans `test`/`compile-test`/`test-report` targets, so adding coverage doesn't require any build changes:
+
+1. Add JUnit to the project's library classpath (NetBeans: right-click the project → **Properties → Libraries → Test Libraries → Add Library → JUnit**; or by hand, add a JUnit jar and point `javac.test.classpath` at it in `nbproject/project.properties`).
+2. Add test classes under `LibraryManagementSystem/test/`, mirroring the `librarymanagementsystem` package used in `src/`.
+3. Run them with `ant test` (or `ant test-report` for an HTML report under `build/test/results/`).
+
+Given the application talks directly to MySQL via inline SQL in `MainJFrame.java` rather than through a separable data-access layer, the highest-value first tests are likely to be **schema/trigger tests run against a real (or Testcontainers-provisioned) MySQL instance** — e.g. asserting the `after_book_loans_update_forbooks` trigger flips `book.availability` to `NO`, or that the 3-book borrowing cap in `before_book_loans_update` is enforced — rather than pure unit tests, since there's currently no logic that runs independently of the database.
+
+### Manual verification checklist
+
+Until automated tests exist, this is the practical way to confirm a change hasn't broken anything. After building and starting the app against a freshly-loaded database (see [Installation](#installation)):
+
+- [ ] **Register a new borrower** — confirm a card number starting from 1010 is assigned and the record appears in `SELECT * FROM borrower`.
+- [ ] **Search for a book** by ISBN, by title, and by author — confirm each returns matching rows and the correct availability status.
+- [ ] **Check out a book** for that borrower — confirm `book.availability` flips to `NO` and a row appears in `book_loans` with a due date 14 days out.
+- [ ] **Attempt a 4th concurrent checkout** for the same borrower — confirm it is rejected (see [Business Rules](#business-rules)).
+- [ ] **Check in a book past its due date** — confirm `book.availability` flips back to `YES` and a fine row appears in `fines` at $0.25/day overdue.
+- [ ] **Pay an outstanding fine** — confirm the `fines.paid` flag updates and the borrower's outstanding-fines view reflects it.
 
 ## 📘 Usage Guide
 
@@ -600,6 +647,14 @@ Author Search: "Hemingway" → All books by Ernest Hemingway
    - Clean and Build (Shift+F11)
    - Delete `build/` and `dist/` folders
    - Rebuild
+
+#### Issue 7: `package com.sun.org.apache.xalan.internal.lib is not visible` on JDK 9+
+
+**Symptoms**: Compiling with a JDK newer than 8 fails with this exact error pointing at an import near the top of `MainJFrame.java`.
+
+**Cause**: an unused static import of an internal JDK class that the Java Platform Module System stopped exporting in JDK 9. It was never actually called anywhere in the file.
+
+**Solution**: already fixed in the current source (the dead import was removed) — pull the latest `main`/branch. If you still hit this on an older checkout, delete the `import static com.sun.org.apache.xalan.internal.lib.ExsltDatetime.date;` line; nothing else in the file references it.
 
 ### Database Connection Troubleshooting
 
