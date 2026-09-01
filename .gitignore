@@ -1,0 +1,14 @@
+# NetBeans / Ant Java project
+LibraryManagementSystem/build/
+LibraryManagementSystem/dist/
+*.class
+
+# NetBeans private/local project state (machine-specific, not shared)
+LibraryManagementSystem/nbproject/private/
+
+# OS/editor cruft
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+*.iml
